@@ -1,4 +1,4 @@
-const CACHE = 'amigo-invisible-v3';
+const CACHE = 'amigo-invisible-v4';
 const SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {

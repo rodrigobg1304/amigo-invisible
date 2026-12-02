@@ -119,6 +119,15 @@ body[data-tema="santa"]{--bg:#a30d1e;--fondo:linear-gradient(170deg,#e0132b 0%,#
 .idea .mini{width:100%;height:auto;aspect-ratio:1;border-radius:12px}
 .idea strong{display:block;margin-top:6px;overflow-wrap:anywhere}
 .idea .enlace-idea{display:block;margin-top:2px}
+.persona-ideas{border-bottom:1px solid var(--line);padding:12px 0}
+.persona-ideas:last-child{border-bottom:0}
+.persona-ideas summary,.persona-ideas.vacia{display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;list-style:none}
+.persona-ideas.vacia{cursor:default}
+.persona-ideas summary::-webkit-details-marker{display:none}
+.persona-ideas summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:8px}
+.persona-ideas .fila-persona{display:flex;align-items:center;gap:10px;min-width:0}
+.persona-ideas .muted{margin:0;font-size:13px;flex:none}
+.persona-ideas .ideas-grid{margin-top:12px}
 .visor{position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:16px;box-sizing:border-box;cursor:zoom-out}
 .visor[hidden]{display:none}
 .visor img{max-width:100%;max-height:calc(100vh - 96px);object-fit:contain;border-radius:8px}
@@ -206,7 +215,7 @@ async function motivo(error){
 }
 
 // Ideas de regalo: ayudas
-const MAX_IDEAS=5;
+const MAX_IDEAS=10;
 function enlaceSeguro(t){try{const u=new URL(String(t));return u.protocol==="https:"?u:null}catch{return null}}
 const enlaceHtml=t=>{const u=t&&enlaceSeguro(t);return u?`<a class="enlace-idea" href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(u.hostname.replace(/^www\./,""))}</a>`:""};
 const miniatura=(url,titulo)=>url
@@ -333,7 +342,7 @@ function menuNav(){
     :"";
   const lista=[
     ["grupos","Mis grupos"],
-    ...(grupoActual()?[["sorteo","Mi sorteo"],["participantes","Participantes"],["historial","Historial"]]:[]),
+    ...(grupoActual()?[["sorteo","Mi sorteo"],["participantes","Participantes"],["ideas","Ideas del grupo"],["historial","Historial"]]:[]),
     ["perfil","Mi perfil"],
     ...(esOrganizador()?[["organizador","Organizador"]]:[])
   ];
@@ -430,8 +439,25 @@ async function ideasDeRegalo(grupo,to){
   const {data,error}=await sb.rpc("ideas_de_mi_regalo",{p_grupo:grupo,p_anio:anio});
   if(error||!data?.length) return "";
   const urls=await firmar(data.map(i=>i.foto_path));
-  const items=data.map(i=>`<div class="idea">${miniatura(urls[i.foto_path],i.titulo)}<strong>${esc(i.titulo)}</strong>${i.nota?`<p class="muted">${esc(i.nota)}</p>`:""}${enlaceHtml(i.enlace)}</div>`).join("");
-  return `<h3 class="ideas-tit">Ideas de ${esc(to.nombre)}</h3><div class="ideas-grid">${items}</div>`;
+  return `<h3 class="ideas-tit">Ideas de ${esc(to.nombre)}</h3><div class="ideas-grid">${data.map(i=>tarjetaIdea(i,urls)).join("")}</div>`;
+}
+const tarjetaIdea=(i,urls)=>`<div class="idea">${miniatura(urls[i.foto_path],i.titulo)}<strong>${esc(i.titulo)}</strong>${i.nota?`<p class="muted">${esc(i.nota)}</p>`:""}${enlaceHtml(i.enlace)}</div>`;
+// Ideas de todas las personas del grupo activo
+async function vistaIdeasGrupo(){
+  const g=grupoActual();
+  const [r1,r2]=await Promise.all([sb.rpc("listar_miembros",{p_grupo:g.id}),sb.rpc("ideas_del_grupo",{p_grupo:g.id})]);
+  if(r1.error||r2.error) return `<p class="empty">${esc(errTxt(r1.error||r2.error))}</p>`;
+  const ideas=r2.data||[];
+  const urls=await firmar(ideas.map(i=>i.foto_path));
+  const porPersona={};
+  ideas.forEach(i=>{(porPersona[i.profile_id]=porPersona[i.profile_id]||[]).push(i)});
+  const bloques=(r1.data||[]).slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),"es")).map(p=>{
+    const lista=porPersona[p.id]||[];
+    const cab=`<span class="fila-persona">${avatar(p,40)}<strong>${esc(p.nombre)}</strong>${p.id===yo.id?' <span class="muted">· tú</span>':""}</span>`;
+    if(!lista.length) return `<div class="persona-ideas vacia">${cab}<span class="muted">Sin ideas todavía</span></div>`;
+    return `<details class="persona-ideas"><summary>${cab}<span class="muted">${lista.length} ${lista.length===1?"idea":"ideas"} ▾</span></summary><div class="ideas-grid">${lista.map(i=>tarjetaIdea(i,urls)).join("")}</div></details>`;
+  }).join("");
+  return `<section class="card"><h2>Ideas del grupo</h2><p class="muted">Lo que le gustaría a cada persona de ${esc(g.nombre)}. Toca un nombre para verlas.</p>${bloques||'<p class="muted">Todavía no hay participantes.</p>'}</section>`;
 }
 // Mis ideas de regalo (en Mi perfil)
 async function vistaIdeas(){
@@ -466,7 +492,7 @@ async function vistaIdeas(){
       <button class="btn ghost" type="button" data-action="idea-cancelar">Cancelar</button>
     </form></section>`;
   }
-  return `<section class="card">${cab(n)}<p class="muted">Sube una foto o un pantallazo de lo que te haría ilusión. Solo lo ve la persona a la que le toca regalarte.</p>
+  return `<section class="card">${cab(n)}<p class="muted">Sube una foto o un pantallazo de lo que te haría ilusión. Las ven las personas de tus grupos.</p>
     ${n?`<ul class="list">${misIdeas.map(i=>fila(i,false)).join("")}</ul>`:'<p class="empty">Todavía no has añadido ninguna idea.</p>'}
     <button class="btn" type="button" data-action="idea-nueva">Añadir idea</button></section>`;
 }
@@ -615,6 +641,7 @@ async function render(){
   if(screen==="grupos") cuerpo=vistaGrupos();
   else if(screen==="sorteo") cuerpo=await vistaSorteo();
   else if(screen==="participantes") cuerpo=await vistaParticipantes();
+  else if(screen==="ideas") cuerpo=await vistaIdeasGrupo();
   else if(screen==="perfil") cuerpo=await vistaPerfil();
   else if(screen==="historial") cuerpo=await vistaHistorial();
   else if(screen==="organizador") cuerpo=await vistaOrganizador();
