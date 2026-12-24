@@ -99,7 +99,7 @@ textarea{min-height:84px;resize:vertical}
 .nieve{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
 .nieve span{position:absolute;top:-24px;color:var(--snow);opacity:.6;animation:cae linear infinite}
 @keyframes cae{to{transform:translateY(110vh)}}
-@media (prefers-reduced-motion:reduce){.nieve{display:none}.regalo.sacude .caja,.revelado{animation:none}.menu{transition:none}}
+@media (prefers-reduced-motion:reduce){.nieve{display:none}.regalo.sacude .caja,.revelado,.ronda-pers.revela{animation:none}.menu{transition:none}}
 body[data-tema="nieve"]{--bg:#0b2545;--fondo:radial-gradient(circle at 20% 0%,#1d4f7a,#0b2545 65%);--fg:#f2f8ff;--muted:#bcd6ea;--line:rgba(242,248,255,.25);--card:rgba(6,22,44,.65);--chip:rgba(242,248,255,.09);--accent:#1e6fb8;--accent-ink:#ffffff;--gold:#bfe3ff;--snow:#ffffff}
 body[data-tema="caramelo"]{--bg:#f7f2ea;--fondo:repeating-linear-gradient(135deg,rgba(179,24,46,.14) 0 28px,transparent 28px 56px),#f7f2ea;--fg:#3a0a12;--muted:#6e3340;--line:#d9a8a8;--card:#fffaf4;--chip:#f6e9e4;--accent:#b3182e;--accent-ink:#ffffff;--gold:#e9b949;--snow:#ffffff}
 body[data-tema="galletas"]{--bg:#4a2c18;--fondo:radial-gradient(circle at 50% 0%,#7a4d2c,#3f2414 75%);--fg:#fbeccf;--muted:#e6cfa6;--line:rgba(251,236,207,.25);--card:rgba(28,14,5,.6);--chip:rgba(251,236,207,.08);--accent:#237046;--accent-ink:#ffffff;--gold:#f2c14e;--snow:#fbeccf}
@@ -123,6 +123,31 @@ button.part{background:none;border:0;color:inherit;font:inherit;cursor:pointer;p
 button.part:focus-visible{outline:3px solid var(--gold);outline-offset:4px;border-radius:12px}
 .list li.con-acciones{flex-wrap:wrap}
 .list li.con-acciones .row-end{flex:1 1 100%;justify-content:flex-end}
+.ruleta{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:16px;box-sizing:border-box;overflow-y:auto;color:#fff}
+.ruleta[hidden],#ronda[hidden],#rueda-zona[hidden]{display:none}
+.ruleta-caja{--d:min(300px,86vw);width:100%;max-width:380px;text-align:center}
+.ruleta h2{color:#fff;font-size:26px;margin:0}
+.ruleta h2:focus{outline:none}
+.ruleta .btn.ghost{color:#fff;border-color:rgba(255,255,255,.6)}
+.ruleta .link{color:#fff;margin:6px auto 0}
+.rueda-wrap{position:relative;width:var(--d);height:var(--d);margin:30px auto 18px}
+.puntero{position:absolute;left:50%;top:-16px;margin-left:-15px;width:0;height:0;border:15px solid transparent;border-top:28px solid #fff;border-bottom:0;z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.rueda{--r:calc(var(--d)*.36);width:100%;height:100%;border-radius:50%;position:relative;border:6px solid #fff;box-sizing:border-box;box-shadow:0 8px 30px rgba(0,0,0,.55);transform:rotate(var(--rot,0deg))}
+.rueda::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(0,0,0,.25)}
+.rueda .f{position:absolute;left:50%;top:50%;width:var(--fs);height:var(--fs);margin:calc(var(--fs)/-2) 0 0 calc(var(--fs)/-2);display:grid;place-items:center;transform:rotate(var(--a)) translateY(calc(var(--r)*-1)) rotate(calc(var(--a)*-1 - var(--rot,0deg)))}
+.rueda .f .av{box-shadow:0 0 0 2px #fff;transition:transform .4s}
+.rueda .f.gana{z-index:2}
+.rueda .f.gana .av{transform:scale(1.35);box-shadow:0 0 0 4px #f2c14e,0 0 22px #f2c14e}
+.ruleta-res{margin:0 0 14px;min-height:24px;color:rgba(255,255,255,.88)}
+.ruleta-acc{display:grid;gap:8px;justify-items:center}
+#ronda{display:grid;gap:10px;justify-items:center;margin-top:10px}
+.ronda-prog{margin:0;color:rgba(255,255,255,.75);font-weight:600}
+.ronda-pers{display:grid;justify-items:center;gap:8px}
+.ronda-pers strong{font:700 26px/1.1 Fraunces,Georgia,serif;color:#fff;overflow-wrap:anywhere}
+.ronda-pers .av{box-shadow:0 0 0 4px #fff}
+.ronda-pers.revela{animation:aparece .6s ease-out}
+.ronda-verbo{margin:0;font-size:18px;color:rgba(255,255,255,.88)}
+.ronda-fin{margin:4px 0 0;font:700 21px Fraunces,Georgia,serif;color:#f2c14e}
 .visor{position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:16px;box-sizing:border-box;cursor:zoom-out}
 .visor[hidden]{display:none}
 .visor img{max-width:100%;max-height:calc(100vh - 96px);object-fit:contain;border-radius:8px}
@@ -153,6 +178,21 @@ button.part:focus-visible{outline:3px solid var(--gold);outline-offset:4px;borde
   <nav id="menu-nav"></nav>
   <div class="pie"><button class="btn ghost" id="btn-salir" hidden>Salir</button></div>
 </aside>
+
+<div class="ruleta" id="ruleta" role="dialog" aria-modal="true" aria-labelledby="ruleta-tit" hidden>
+  <div class="ruleta-caja">
+    <h2 id="ruleta-tit" tabindex="-1">Sorteando…</h2>
+    <div id="rueda-zona">
+      <div class="rueda-wrap"><div class="puntero" aria-hidden="true"></div><div class="rueda" id="rueda" role="img" aria-label="Ruleta con las personas del grupo"></div></div>
+      <p class="ruleta-res" id="ruleta-res" aria-live="polite"></p>
+      <div class="ruleta-acc">
+        <button class="btn" id="ruleta-seguir" type="button" hidden>Empezar la ronda</button>
+        <button class="btn ghost" id="ruleta-cerrar" type="button" hidden>Cerrar</button>
+      </div>
+    </div>
+    <div id="ronda" hidden></div>
+  </div>
+</div>
 
 <div class="aviso" id="aviso" hidden>
   <div class="aviso-caja" role="dialog" aria-modal="true" aria-labelledby="aviso-titulo" aria-describedby="aviso-texto">
@@ -258,6 +298,125 @@ function cerrarVisor(){
   $("#visor-img").removeAttribute("src");
   if(visorOrigen&&visorOrigen.isConnected) visorOrigen.focus();
   visorOrigen=null;
+}
+
+// Ruleta: quién regala primero, y ronda en directo (solo organizador)
+const RULETA={estado:"off",ang:0,vel:540,ult:0,raf:0,personas:[],seg:0,pasos:null,i:0,visto:false,alCerrar:null};
+const sinMovimiento=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+function ruletaPinta(){$("#rueda").style.setProperty("--rot",RULETA.ang.toFixed(2)+"deg")}
+function ruletaBucle(ts){
+  if(RULETA.estado!=="giro") return;
+  const dt=RULETA.ult?(ts-RULETA.ult)/1000:0; RULETA.ult=ts;
+  RULETA.ang=(RULETA.ang+RULETA.vel*dt)%360;
+  ruletaPinta();
+  RULETA.raf=requestAnimationFrame(ruletaBucle);
+}
+function ruletaAbrir(personas){
+  cancelAnimationFrame(RULETA.raf);
+  const n=Math.max(1,personas.length), seg=360/n, d=300;
+  const pal=["#c8102e","#1f7a4d","#2d62a8","#8a6310","#8e3b8f"];
+  const col=personas.map((_,i)=>pal[i%pal.length]);
+  if(n>2&&col[n-1]===col[0]) col[n-1]=pal.find(c=>c!==col[0]&&c!==col[n-2]);
+  const tam=Math.round(Math.max(26,Math.min(56,(2*Math.PI*d*.36/n)*.85)));
+  const rueda=$("#rueda");
+  rueda.style.background=`conic-gradient(${col.map((c,i)=>`${c} ${(i*seg).toFixed(3)}deg ${((i+1)*seg).toFixed(3)}deg`).join(",")})`;
+  rueda.innerHTML=personas.map((p,i)=>`<span class="f" style="--a:${((i+.5)*seg).toFixed(3)}deg;--fs:${tam}px">${avatar(p,tam)}</span>`).join("");
+  Object.assign(RULETA,{personas,seg,pasos:null,i:0,visto:false,ang:Math.random()*360,ult:0,estado:sinMovimiento()?"quieta":"giro"});
+  ruletaPinta();
+  $("#ruleta-tit").textContent="Sorteando…";
+  $("#ruleta-res").textContent="";
+  $("#ruleta-seguir").hidden=true; $("#ruleta-cerrar").hidden=true;
+  $("#rueda-zona").hidden=false; $("#ronda").hidden=true;
+  $("#ruleta").hidden=false;
+  $("#ruleta-tit").focus();
+  if(RULETA.estado==="giro") RULETA.raf=requestAnimationFrame(ruletaBucle);
+}
+// Frena la rueda en la persona indicada; muestra el botón para empezar la ronda
+function ruletaParar(id,pasos){
+  return new Promise(ok=>{
+    cancelAnimationFrame(RULETA.raf);
+    RULETA.pasos=pasos||null;
+    const i=RULETA.personas.findIndex(p=>p.id===id);
+    const fin=()=>{
+      RULETA.estado="fin";
+      const p=RULETA.personas[i];
+      document.querySelectorAll("#rueda .f").forEach((f,k)=>f.classList.toggle("gana",k===i));
+      $("#ruleta-tit").textContent=p?`¡Empieza ${p.nombre}!`:"¡Listo!";
+      $("#ruleta-res").textContent=p?`${p.nombre} regala primero. Después seguirá la persona que reciba su regalo.`:"";
+      $("#ruleta-seguir").hidden=!RULETA.pasos;
+      $("#ruleta-cerrar").hidden=false;
+      ($("#ruleta-seguir").hidden?$("#ruleta-cerrar"):$("#ruleta-seguir")).focus();
+      ok();
+    };
+    if(i<0){fin();return}
+    RULETA.estado="frena";
+    const seg=RULETA.seg, centro=(i+.5)*seg, jit=(Math.random()-.5)*seg*.5, a0=RULETA.ang;
+    const objetivo=(((-(centro+jit))%360)+360)%360;
+    const delta=((((objetivo-a0)%360)+360)%360)+360*4;
+    if(sinMovimiento()){RULETA.ang=a0+delta;ruletaPinta();fin();return}
+    const dur=4600; let t0=null;
+    const paso=ts=>{
+      if(t0===null) t0=ts;
+      const k=Math.min(1,(ts-t0)/dur), e=1-Math.pow(1-k,4);
+      RULETA.ang=a0+delta*e; ruletaPinta();
+      if(k<1) RULETA.raf=requestAnimationFrame(paso); else fin();
+    };
+    RULETA.raf=requestAnimationFrame(paso);
+  });
+}
+function ruletaCerrar(){
+  cancelAnimationFrame(RULETA.raf);
+  RULETA.estado="off"; RULETA.pasos=null;
+  $("#ruleta").hidden=true;
+  $("#rueda-zona").hidden=false; $("#ronda").hidden=true;
+  const f=RULETA.alCerrar; RULETA.alCerrar=null;
+  if(f) f();
+}
+// Ronda: destapar uno a uno a quién regala cada persona, hasta cerrar el círculo
+function rondaEmpezar(){
+  RULETA.estado="ronda"; RULETA.i=0; RULETA.visto=false;
+  $("#rueda-zona").hidden=true; $("#ronda").hidden=false;
+  $("#ruleta-tit").textContent="Ronda en directo";
+  rondaPinta();
+}
+function rondaPinta(){
+  const R=RULETA, p=R.pasos[R.i], n=R.pasos.length, ultimo=R.i===n-1;
+  const dador=avatar({nombre:p.regala_nombre,foto_url:p.regala_foto},104);
+  const receptor=avatar({nombre:p.recibe_nombre,foto_url:p.recibe_foto},104);
+  $("#ronda").innerHTML=`<p class="ronda-prog">Regalo ${R.i+1} de ${n}</p>
+    <div class="ronda-pers">${dador}<strong>${esc(p.regala_nombre)}</strong></div>
+    <p class="ronda-verbo">regala a…</p>
+    ${R.visto
+      ?`<div class="ronda-pers revela">${receptor}<strong>${esc(p.recibe_nombre)}</strong></div>
+        ${ultimo?'<p class="ronda-fin">¡Se cierra el círculo!</p>':""}
+        <button class="btn" type="button" data-ronda="${ultimo?"terminar":"siguiente"}">${ultimo?"Terminar":`Siguiente: ${esc(p.recibe_nombre)} regala`}</button>`
+      :`<button class="regalo" type="button" data-ronda="descubrir" aria-label="Descubrir a quién regala ${esc(p.regala_nombre)}"><span class="caja"></span></button>`}
+    <button class="link" type="button" data-ronda="salir">Salir de la ronda</button>`;
+  const b=$("#ronda [data-ronda='siguiente'],#ronda [data-ronda='terminar'],#ronda [data-ronda='descubrir']");
+  if(b) b.focus();
+}
+function rondaAccion(a){
+  const R=RULETA;
+  if(a==="salir"||a==="terminar"){ruletaCerrar();return}
+  if(a==="descubrir"){
+    const b=$("#ronda .regalo"); if(b&&!sinMovimiento()) b.classList.add("sacude");
+    setTimeout(()=>{R.visto=true;rondaPinta()},sinMovimiento()?0:520);
+    return;
+  }
+  if(a==="siguiente"){R.i++;R.visto=false;rondaPinta()}
+}
+// Elige quién empieza (se guarda), prepara la ronda y frena la rueda en esa persona
+async function ruletaFinal(){
+  const {data:id,error}=await sb.rpc("elegir_inicio",{p_grupo:grupoId,p_anio:anio});
+  const r=(!error&&id)?await sb.rpc("ronda_en_directo",{p_grupo:grupoId,p_anio:anio}):null;
+  const pasos=r&&!r.error?r.data:null;
+  if(!pasos?.length){
+    ruletaCerrar();
+    aviso("No se ha podido preparar la ronda","El sorteo está hecho. Puedes volver a intentarlo con «Empezar la ronda en directo» en Organizador.");
+    return false;
+  }
+  await ruletaParar(pasos[0].regala_id,pasos);
+  return true;
 }
 
 // Nombres de las personas del grupo activo (sugerencias para "¿quién te lo regaló?")
@@ -613,7 +772,7 @@ async function vistaOrganizador(){
   }
   const botonSorteo=hecho
     ?`<button class="btn danger" data-action="reset" ${ocupado?"disabled":""}>${confirmReset?"Pulsa otra vez para borrar el sorteo":"Borrar este sorteo y rehacerlo"}</button>`
-    :`<button class="btn" data-action="sortear" ${ocupado?"disabled":""}>${ocupado?"Enviando correos…":(confirmDraw?"Pulsa otra vez para confirmar y enviar":"Hacer el sorteo y enviar correos")}</button>`;
+    :`<button class="btn" data-action="sortear" ${ocupado?"disabled":""}>${ocupado?"Enviando correos…":(confirmDraw?"Pulsa otra vez para confirmar y enviar":"Iniciar sorteo")}</button>`;
   const reenvio=hecho
     ?`<section class="card"><h2>Correos</h2>
       <p class="muted">${correoFallidos?`${correoFallidos.length} correo(s) no se enviaron: ${esc(correoFallidos.map(f=>f.nombre).join(", "))}.`:"Cada persona recibió su correo con a quién le toca."}</p>
@@ -622,7 +781,8 @@ async function vistaOrganizador(){
     </section>`
     :"";
   return `${yearPicker()}
-    <section class="card"><h2>${esc(g.nombre)} · ${anio}</h2><p class="muted">${(personas||[]).length} personas en el grupo. ${hecho?"Ya está hecho.":"Lánzalo cuando todos estén apuntados."}</p>${botonSorteo}</section>
+    <section class="card"><h2>${esc(g.nombre)} · ${anio}</h2><p class="muted">${(personas||[]).length} personas en el grupo. ${hecho?"Ya está hecho.":"Al iniciarlo, una ruleta elige quién regala primero y se envían los correos."}</p>${botonSorteo}</section>
+    ${hecho?`<section class="card"><h2>Ronda en directo</h2><p class="muted">Gira la ruleta para ver quién regala primero y ve destapando cada regalo, uno a uno, hasta cerrar el círculo.</p><button class="btn" type="button" data-action="ronda">Empezar la ronda en directo</button></section>`:""}
     ${reenvio}
     ${pares}
     <section class="card"><h2>Personas</h2><ul class="list">${lista}</ul></section>
@@ -720,6 +880,10 @@ document.addEventListener("click",async e=>{
   if(e.target.closest("#btn-foto-menu")){document.querySelector("#menu-cab input[data-foto-propia]").click();return}
   if(e.target.closest("#btn-cerrar-menu")||e.target.id==="menu-fondo"){abrirMenu(false);return}
   if(e.target.closest("#aviso-ok")||e.target.id==="aviso"){cerrarAviso();return}
+  if(e.target.closest("#ruleta-cerrar")){ruletaCerrar();return}
+  if(e.target.closest("#ruleta-seguir")){rondaEmpezar();return}
+  const rd=e.target.closest("[data-ronda]");
+  if(rd){rondaAccion(rd.dataset.ronda);return}
   if(e.target.closest("#visor")){cerrarVisor();return}
   const vz=e.target.closest("[data-visor]");
   if(vz){abrirVisor(vz.dataset.visor,vz.dataset.titulo,vz);return}
@@ -777,11 +941,27 @@ document.addEventListener("click",async e=>{
   }
   if(a==="sortear"){
     if(!confirmDraw){confirmDraw=true;return render()}
+    if(RULETA.estado!=="off") return;
     confirmDraw=false; ocupado=true; render();
+    const {data:miembros}=await sb.rpc("listar_miembros",{p_grupo:grupoId});
+    if(miembros?.length) ruletaAbrir(miembros);
     const {data,error}=await sb.functions.invoke("sortear-y-avisar",{body:{accion:"sortear",grupo_id:grupoId,anio}});
     ocupado=false;
-    if(error){aviso("No se ha podido hacer el sorteo",await motivo(error));return render()}
-    return resultadoCorreos(data,"Sorteo hecho");
+    if(error){ruletaCerrar();aviso("No se ha podido hacer el sorteo",await motivo(error));return render()}
+    if(!miembros?.length) return resultadoCorreos(data,"Sorteo hecho");
+    RULETA.alCerrar=()=>resultadoCorreos(data,"Sorteo hecho");
+    const ok=await ruletaFinal();
+    if(!ok) return resultadoCorreos(data,"Sorteo hecho");
+    return render();
+  }
+  if(a==="ronda"){
+    if(RULETA.estado!=="off") return;
+    const {data:miembros}=await sb.rpc("listar_miembros",{p_grupo:grupoId});
+    if(!miembros?.length) return;
+    ruletaAbrir(miembros);
+    await new Promise(r=>setTimeout(r,1200));
+    await ruletaFinal();
+    return;
   }
   if(a==="reenviar"){
     if(!confirmReenviar){confirmReenviar=true;return render()}
@@ -814,6 +994,7 @@ document.addEventListener("click",async e=>{
 document.addEventListener("keydown",e=>{
   if(e.key!=="Escape")return;
   if(!$("#visor").hidden){cerrarVisor();return}
+  if(!$("#ruleta").hidden&&(RULETA.estado==="fin"||RULETA.estado==="ronda")){ruletaCerrar();return}
   if(!$("#aviso").hidden){cerrarAviso();return}
   if($("#menu").classList.contains("abierto"))abrirMenu(false);
 });
