@@ -119,15 +119,10 @@ body[data-tema="santa"]{--bg:#a30d1e;--fondo:linear-gradient(170deg,#e0132b 0%,#
 .idea .mini{width:100%;height:auto;aspect-ratio:1;border-radius:12px}
 .idea strong{display:block;margin-top:6px;overflow-wrap:anywhere}
 .idea .enlace-idea{display:block;margin-top:2px}
-.persona-ideas{border-bottom:1px solid var(--line);padding:12px 0}
-.persona-ideas:last-child{border-bottom:0}
-.persona-ideas summary,.persona-ideas.vacia{display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;list-style:none}
-.persona-ideas.vacia{cursor:default}
-.persona-ideas summary::-webkit-details-marker{display:none}
-.persona-ideas summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:8px}
-.persona-ideas .fila-persona{display:flex;align-items:center;gap:10px;min-width:0}
-.persona-ideas .muted{margin:0;font-size:13px;flex:none}
-.persona-ideas .ideas-grid{margin-top:12px}
+button.part{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;width:100%}
+button.part:focus-visible{outline:3px solid var(--gold);outline-offset:4px;border-radius:12px}
+.list li.con-acciones{flex-wrap:wrap}
+.list li.con-acciones .row-end{flex:1 1 100%;justify-content:flex-end}
 .visor{position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:16px;box-sizing:border-box;cursor:zoom-out}
 .visor[hidden]{display:none}
 .visor img{max-width:100%;max-height:calc(100vh - 96px);object-fit:contain;border-radius:8px}
@@ -194,7 +189,8 @@ const COLORES=["#c8102e","#1f7a4d","#8a6310","#2d62a8","#8e3b8f"];
 let yo=null, grupos=[], grupoId=null, screen="sorteo", anio=new Date().getFullYear(), modo="login",
     revelado=false, sacudiendo=false, confirmDraw=false, confirmReset=false, confirmDelete=null, confirmSalir=false,
     confirmReenviar=false, ocupado=false, correoFallidos=null,
-    ideaModo=null, ideaEditId=null, confirmIdea=null, misIdeas=[], guardandoIdea=false, visorOrigen=null;
+    ideaModo=null, ideaEditId=null, confirmIdea=null, misIdeas=[], guardandoIdea=false, visorOrigen=null,
+    recModo=null, recEditId=null, confirmRec=null, misRecibidos=[], personaVista=null;
 try{grupoId=localStorage.getItem("amigo-grupo")||null}catch{}
 
 const $=s=>document.querySelector(s);
@@ -264,6 +260,14 @@ function cerrarVisor(){
   visorOrigen=null;
 }
 
+// Nombres de las personas del grupo activo (sugerencias para "¿quién te lo regaló?")
+async function nombresDelGrupo(){
+  if(!grupoId) return [];
+  const {data}=await sb.rpc("listar_miembros",{p_grupo:grupoId});
+  return (data||[]).filter(p=>p.id!==yo.id).map(p=>p.nombre).filter(Boolean);
+}
+const datalistNombres=(id,n)=>`<datalist id="${id}">${n.map(x=>`<option value="${esc(x)}"></option>`).join("")}</datalist>`;
+
 // Protección anti-bots (Cloudflare Turnstile)
 const captcha=()=>`<div class="cf" data-captcha></div>`;
 let intentosCaptcha=0;
@@ -305,7 +309,7 @@ function setGrupo(id){
   grupoId=id;
   try{id?localStorage.setItem("amigo-grupo",id):localStorage.removeItem("amigo-grupo")}catch{}
   revelado=false; confirmDraw=false; confirmReset=false; confirmDelete=null;
-  confirmReenviar=false; correoFallidos=null;
+  confirmReenviar=false; correoFallidos=null; personaVista=null;
 }
 
 // Instalación como app
@@ -342,7 +346,8 @@ function menuNav(){
     :"";
   const lista=[
     ["grupos","Mis grupos"],
-    ...(grupoActual()?[["sorteo","Mi sorteo"],["participantes","Participantes"],["ideas","Ideas del grupo"],["historial","Historial"]]:[]),
+    ...(grupoActual()?[["sorteo","Mi sorteo"],["participantes","Participantes"]]:[]),
+    ["historial","Historial"],
     ["perfil","Mi perfil"],
     ...(esOrganizador()?[["organizador","Organizador"]]:[])
   ];
@@ -442,23 +447,6 @@ async function ideasDeRegalo(grupo,to){
   return `<h3 class="ideas-tit">Ideas de ${esc(to.nombre)}</h3><div class="ideas-grid">${data.map(i=>tarjetaIdea(i,urls)).join("")}</div>`;
 }
 const tarjetaIdea=(i,urls)=>`<div class="idea">${miniatura(urls[i.foto_path],i.titulo)}<strong>${esc(i.titulo)}</strong>${i.nota?`<p class="muted">${esc(i.nota)}</p>`:""}${enlaceHtml(i.enlace)}</div>`;
-// Ideas de todas las personas del grupo activo
-async function vistaIdeasGrupo(){
-  const g=grupoActual();
-  const [r1,r2]=await Promise.all([sb.rpc("listar_miembros",{p_grupo:g.id}),sb.rpc("ideas_del_grupo",{p_grupo:g.id})]);
-  if(r1.error||r2.error) return `<p class="empty">${esc(errTxt(r1.error||r2.error))}</p>`;
-  const ideas=r2.data||[];
-  const urls=await firmar(ideas.map(i=>i.foto_path));
-  const porPersona={};
-  ideas.forEach(i=>{(porPersona[i.profile_id]=porPersona[i.profile_id]||[]).push(i)});
-  const bloques=(r1.data||[]).slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),"es")).map(p=>{
-    const lista=porPersona[p.id]||[];
-    const cab=`<span class="fila-persona">${avatar(p,40)}<strong>${esc(p.nombre)}</strong>${p.id===yo.id?' <span class="muted">· tú</span>':""}</span>`;
-    if(!lista.length) return `<div class="persona-ideas vacia">${cab}<span class="muted">Sin ideas todavía</span></div>`;
-    return `<details class="persona-ideas"><summary>${cab}<span class="muted">${lista.length} ${lista.length===1?"idea":"ideas"} ▾</span></summary><div class="ideas-grid">${lista.map(i=>tarjetaIdea(i,urls)).join("")}</div></details>`;
-  }).join("");
-  return `<section class="card"><h2>Ideas del grupo</h2><p class="muted">Lo que le gustaría a cada persona de ${esc(g.nombre)}. Toca un nombre para verlas.</p>${bloques||'<p class="muted">Todavía no hay participantes.</p>'}</section>`;
-}
 // Mis ideas de regalo (en Mi perfil)
 async function vistaIdeas(){
   const cab=n=>`<h2>Mis ideas de regalo${n==null?"":` <span class="muted" style="margin:0">${n}/${MAX_IDEAS}</span>`}</h2>`;
@@ -473,8 +461,22 @@ async function vistaIdeas(){
   if(ideaModo==="elegir"&&n<MAX_IDEAS) ideaModo="nueva";
   if(ideaModo==="nueva"&&n>=MAX_IDEAS) ideaModo="elegir";
   const urls=await firmar(misIdeas.map(i=>i.foto_path));
-  const fila=(i,soloBorrar)=>`<li><span>${miniatura(urls[i.foto_path],i.titulo)}<span class="idea-texto"><strong>${esc(i.titulo)}</strong>${i.nota?`<span class="muted">${esc(i.nota)}</span>`:""}${enlaceHtml(i.enlace)}</span></span>
-    <span class="row-end">${soloBorrar?"":`<button class="btn ghost small" data-action="idea-editar" data-id="${esc(i.id)}">Editar</button>`}<button class="btn danger small" data-action="idea-borrar" data-id="${esc(i.id)}">${confirmIdea===i.id?"Confirmar":"Eliminar"}</button></span></li>`;
+  const fila=(i,soloBorrar)=>`<li class="con-acciones"><span>${miniatura(urls[i.foto_path],i.titulo)}<span class="idea-texto"><strong>${esc(i.titulo)}</strong>${i.nota?`<span class="muted">${esc(i.nota)}</span>`:""}${enlaceHtml(i.enlace)}</span></span>
+    <span class="row-end">${soloBorrar?"":`<button class="btn ghost small" data-action="idea-recibida" data-id="${esc(i.id)}">Recibido</button><button class="btn ghost small" data-action="idea-editar" data-id="${esc(i.id)}">Editar</button>`}<button class="btn danger small" data-action="idea-borrar" data-id="${esc(i.id)}">${confirmIdea===i.id?"Confirmar":"Eliminar"}</button></span></li>`;
+  if(ideaModo==="recibida"){
+    const e=misIdeas.find(i=>i.id===ideaEditId);
+    if(e){
+      const hoy=new Date().getFullYear(), nombres=await nombresDelGrupo();
+      return `<section class="card">${cab(n)}<p class="muted"><strong>${esc(e.titulo)}</strong> pasará a tu histórico de regalos recibidos y dejará de aparecer en tu lista. Solo lo ves tú.</p>
+        <form id="f-recibida">
+          <label>Año<input name="anio" type="number" required min="2000" max="${hoy}" value="${hoy}"></label>
+          <label>¿Quién te lo regaló? (opcional)<input name="de" maxlength="60" list="dl-nombres" autocomplete="off"></label>${datalistNombres("dl-nombres",nombres)}
+          <button class="btn" type="submit">Guardar en mi histórico</button>
+          <button class="btn ghost" type="button" data-action="idea-cancelar">Cancelar</button>
+        </form></section>`;
+    }
+    ideaModo=null;
+  }
   if(ideaModo==="elegir"){
     return `<section class="card">${cab(n)}<p class="muted">Has llegado al máximo de ${MAX_IDEAS} ideas. Elige cuál quieres eliminar para poder añadir una nueva.</p>
       <ul class="list">${misIdeas.map(i=>fila(i,true)).join("")}</ul>
@@ -512,10 +514,26 @@ async function vistaSorteo(){
   return `${yearPicker()}<p class="muted">${esc(g.nombre)} · faltan ${dias} días para Navidad</p><section class="card">${card}</section>`;
 }
 async function vistaParticipantes(){
-  const {data,error}=await sb.rpc("listar_miembros",{p_grupo:grupoId});
-  if(error) return `<p class="empty">${esc(errTxt(error))}</p>`;
-  const items=(data||[]).map(p=>`<div class="part">${avatar(p,76)}<strong>${esc(p.nombre)}</strong>${p.id===yo.id?'<p class="muted">tú</p>':""}</div>`).join("");
-  return `<section class="card"><h2>Participantes</h2><p class="muted">${(data||[]).length} personas en ${esc(grupoActual().nombre)}.</p>${items?`<div class="part-grid">${items}</div>`:'<p class="muted">Todavía no hay participantes.</p>'}</section>`;
+  const [r1,r2]=await Promise.all([sb.rpc("listar_miembros",{p_grupo:grupoId}),sb.rpc("ideas_del_grupo",{p_grupo:grupoId})]);
+  if(r1.error) return `<p class="empty">${esc(errTxt(r1.error))}</p>`;
+  const personas=r1.data||[], ideas=r2.error?[]:(r2.data||[]);
+  const porPersona={};
+  ideas.forEach(i=>{(porPersona[i.profile_id]=porPersona[i.profile_id]||[]).push(i)});
+  const p=personaVista?personas.find(x=>x.id===personaVista):null;
+  if(personaVista&&!p) personaVista=null;
+  if(p){
+    const lista=porPersona[p.id]||[];
+    const urls=await firmar(lista.map(i=>i.foto_path));
+    return `<button class="link" type="button" data-action="persona-volver">← Participantes</button>
+      <section class="card"><div class="cab">${avatar(p,64)}<div><h2 style="margin:0">${esc(p.nombre)}${p.id===yo.id?' <span class="muted">· tú</span>':""}</h2>
+      <p class="muted" style="margin:0">${lista.length?`${lista.length} ${lista.length===1?"idea":"ideas"} de regalo`:"Todavía no ha añadido ideas"}</p></div></div>
+      ${lista.length?`<div class="ideas-grid" style="margin-top:16px">${lista.map(i=>tarjetaIdea(i,urls)).join("")}</div>`:""}</section>`;
+  }
+  const items=personas.map(x=>{
+    const n=(porPersona[x.id]||[]).length;
+    return `<button type="button" class="part" data-action="persona-ver" data-id="${esc(x.id)}" aria-label="Ver las ideas de ${esc(x.nombre)}">${avatar(x,76)}<strong>${esc(x.nombre)}</strong><p class="muted">${x.id===yo.id?"tú · ":""}${n} ${n===1?"idea":"ideas"}</p></button>`;
+  }).join("");
+  return `<section class="card"><h2>Participantes</h2><p class="muted">${personas.length} personas en ${esc(grupoActual().nombre)}. Toca a alguien para ver sus ideas de regalo.</p>${items?`<div class="part-grid">${items}</div>`:'<p class="muted">Todavía no hay participantes.</p>'}</section>`;
 }
 async function vistaPerfil(){
   const tarjetaIdeas=yo.nombre?await vistaIdeas():"";
@@ -538,10 +556,48 @@ async function vistaPerfil(){
     <button class="btn ghost" type="submit">Cambiar contraseña</button></form></section>`;
 }
 async function vistaHistorial(){
-  const {data,error}=await sb.rpc("mi_historial",{p_grupo:grupoId});
-  if(error) return `<p class="empty">${esc(errTxt(error))}</p>`;
-  const rows=(data||[]).map(r=>`<li><span>${esc(r.anio)}</span><span>${avatar({nombre:r.nombre,foto_url:r.foto_url},32)}<strong>${esc(r.nombre||"Alguien que ya no está")}</strong></span></li>`).join("");
-  return `<section class="card"><h2>A quién has regalado en ${esc(grupoActual().nombre)}</h2>${rows?`<ul class="list">${rows}</ul>`:'<p class="muted">Todavía no hay sorteos guardados contigo en este grupo.</p>'}</section>`;
+  const g=grupoActual();
+  let regalado="";
+  if(g){
+    const {data,error}=await sb.rpc("mi_historial",{p_grupo:g.id});
+    const rows=(data||[]).map(r=>`<li><span>${esc(r.anio)}</span><span>${avatar({nombre:r.nombre,foto_url:r.foto_url},32)}<strong>${esc(r.nombre||"Alguien que ya no está")}</strong></span></li>`).join("");
+    regalado=`<section class="card"><h2>A quién has regalado en ${esc(g.nombre)}</h2>${error?`<p class="muted" style="margin:0">${esc(errTxt(error))}</p>`:rows?`<ul class="list">${rows}</ul>`:'<p class="muted">Todavía no hay sorteos guardados contigo en este grupo.</p>'}</section>`;
+  }
+  return regalado+await vistaRecibidos();
+}
+// Lo que me han regalado (privado, por año)
+async function vistaRecibidos(){
+  const hoy=new Date().getFullYear();
+  const cab="<h2>Lo que he recibido</h2>";
+  const {data,error}=await sb.from("recibidos").select("id,anio,titulo,nota,de_quien,foto_path").eq("profile_id",yo.id).order("anio",{ascending:false}).order("creado_en",{ascending:false});
+  if(error){
+    misRecibidos=[];recModo=null;
+    return `<section class="card">${cab}<p class="muted" style="margin:0">No se ha podido cargar tu histórico: ${esc(errTxt(error))}</p></section>`;
+  }
+  misRecibidos=data||[];
+  if(recModo==="editar"&&!misRecibidos.some(r=>r.id===recEditId)) recModo=null;
+  if(recModo==="nuevo"||recModo==="editar"){
+    const e=recModo==="editar"?misRecibidos.find(r=>r.id===recEditId):null;
+    const nombres=await nombresDelGrupo();
+    return `<section class="card">${cab}<form id="f-recibido">
+      <label>¿Qué te han regalado?<input name="titulo" required maxlength="80" value="${esc(e?.titulo)}"></label>
+      <label>Año<input name="anio" type="number" required min="2000" max="${hoy}" value="${esc(e?e.anio:hoy)}"></label>
+      <label>¿Quién te lo regaló? (opcional)<input name="de" maxlength="60" list="dl-nombres" autocomplete="off" value="${esc(e?.de_quien)}"></label>${datalistNombres("dl-nombres",nombres)}
+      <label>Foto o pantallazo (opcional)<input name="foto" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+      ${e?.foto_path?`<label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" name="quitar" style="width:auto"> Quitar la foto actual</label>`:""}
+      <label>Nota (opcional)<input name="nota" maxlength="300" value="${esc(e?.nota)}"></label>
+      <button class="btn" type="submit">${e?"Guardar cambios":"Guardar"}</button>
+      <button class="btn ghost" type="button" data-action="rec-cancelar">Cancelar</button>
+    </form></section>`;
+  }
+  const urls=await firmar(misRecibidos.map(r=>r.foto_path));
+  const porAnio=[];
+  misRecibidos.forEach(r=>{let b=porAnio.find(x=>x.anio===r.anio);if(!b){b={anio:r.anio,items:[]};porAnio.push(b)}b.items.push(r)});
+  const fila=r=>`<li class="con-acciones"><span>${miniatura(urls[r.foto_path],r.titulo)}<span class="idea-texto"><strong>${esc(r.titulo)}</strong>${r.de_quien?`<span class="muted">De: ${esc(r.de_quien)}</span>`:""}${r.nota?`<span class="muted">${esc(r.nota)}</span>`:""}</span></span>
+    <span class="row-end"><button class="btn ghost small" data-action="rec-editar" data-id="${esc(r.id)}">Editar</button><button class="btn danger small" data-action="rec-borrar" data-id="${esc(r.id)}">${confirmRec===r.id?"Confirmar":"Eliminar"}</button></span></li>`;
+  return `<section class="card">${cab}<p class="muted">Tu recuerdo personal: solo lo ves tú.</p>
+    ${porAnio.length?porAnio.map(b=>`<h3 class="ideas-tit">${esc(b.anio)}</h3><ul class="list">${b.items.map(fila).join("")}</ul>`).join(""):'<p class="empty">Todavía no hay nada. Marca una de tus ideas como recibida o añade lo que te han regalado.</p>'}
+    <button class="btn" type="button" data-action="rec-nuevo">Añadir algo que me han regalado</button></section>`;
 }
 async function vistaOrganizador(){
   const g=grupoActual();
@@ -598,7 +654,7 @@ async function salir(){
   confirmSalir=false;
   const {error}=await sb.auth.signOut();
   if(error) toast(errTxt(error));
-  yo=null; grupos=[]; modo="login"; screen="sorteo"; ideaModo=null; ideaEditId=null; confirmIdea=null; misIdeas=[];
+  yo=null; grupos=[]; modo="login"; screen="sorteo"; ideaModo=null; ideaEditId=null; confirmIdea=null; misIdeas=[]; recModo=null; recEditId=null; confirmRec=null; misRecibidos=[]; personaVista=null;
   revelado=false; confirmDraw=false; confirmReset=false; confirmDelete=null;
   confirmReenviar=false; correoFallidos=null;
   return render();
@@ -632,7 +688,7 @@ async function render(){
   const g=grupoActual();
   $("#sub").textContent=`Hola, ${yo.nombre}${g?` · ${g.nombre}`:""}`;
   // Sin grupo activo, solo tiene sentido Mis grupos y Mi perfil
-  if(!g&&screen!=="grupos"&&screen!=="perfil") screen="grupos";
+  if(!g&&screen!=="grupos"&&screen!=="perfil"&&screen!=="historial") screen="grupos";
   if(screen==="organizador"&&!esOrganizador()) screen="sorteo";
   $("#btn-menu").innerHTML=avatar(yo,64)+'<span class="pastilla" aria-hidden="true">☰</span>';
   $("#menu-cab").innerHTML=`<button type="button" class="btn-av" id="btn-foto-menu" aria-label="Cambiar foto de perfil" title="Cambiar foto">${avatar(yo,56)}</button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-foto-propia hidden><div><strong>${esc(yo.nombre)}</strong></div>`;
@@ -641,7 +697,6 @@ async function render(){
   if(screen==="grupos") cuerpo=vistaGrupos();
   else if(screen==="sorteo") cuerpo=await vistaSorteo();
   else if(screen==="participantes") cuerpo=await vistaParticipantes();
-  else if(screen==="ideas") cuerpo=await vistaIdeasGrupo();
   else if(screen==="perfil") cuerpo=await vistaPerfil();
   else if(screen==="historial") cuerpo=await vistaHistorial();
   else if(screen==="organizador") cuerpo=await vistaOrganizador();
@@ -683,12 +738,28 @@ document.addEventListener("click",async e=>{
   const gr=e.target.closest("[data-grupo]");
   if(gr){setGrupo(gr.dataset.grupo);screen="sorteo";return render()}
   const sc=e.target.closest("[data-screen]"), act=e.target.closest("[data-action]");
-  if(sc){screen=sc.dataset.screen;ideaModo=null;ideaEditId=null;confirmIdea=null;confirmSalir=false;confirmDraw=false;confirmReset=false;confirmReenviar=false;revelado=false;abrirMenu(false);return render()}
+  if(sc){screen=sc.dataset.screen;ideaModo=null;ideaEditId=null;confirmIdea=null;recModo=null;recEditId=null;confirmRec=null;personaVista=null;confirmSalir=false;confirmDraw=false;confirmReset=false;confirmReenviar=false;revelado=false;abrirMenu(false);return render()}
   if(e.target.closest("#btn-salir")){return salir()}
   if(e.target.closest("#btn-cancelar")){confirmSalir=false;return salir()}
   if(!act)return;
   const a=act.dataset.action;
   if(a==="abrir"&&!sacudiendo&&!revelado){sacudiendo=true;await render();setTimeout(async()=>{sacudiendo=false;revelado=true;await render()},520)}
+  if(a==="idea-recibida"){ideaEditId=act.dataset.id;confirmIdea=null;ideaModo="recibida";return render()}
+  if(a==="persona-ver"){personaVista=act.dataset.id;return render()}
+  if(a==="persona-volver"){personaVista=null;return render()}
+  if(a==="rec-nuevo"){recEditId=null;confirmRec=null;recModo="nuevo";return render()}
+  if(a==="rec-editar"){recEditId=act.dataset.id;confirmRec=null;recModo="editar";return render()}
+  if(a==="rec-cancelar"){recModo=null;recEditId=null;confirmRec=null;return render()}
+  if(a==="rec-borrar"){
+    const id=act.dataset.id;
+    if(confirmRec!==id){confirmRec=id;return render()}
+    confirmRec=null;
+    const r=misRecibidos.find(x=>x.id===id);
+    const {error}=await sb.from("recibidos").delete().eq("id",id);
+    if(error){aviso("No se ha podido eliminar",errTxt(error));return render()}
+    if(r?.foto_path) await sb.storage.from("ideas").remove([r.foto_path]);
+    toast("Eliminado de tu histórico");return render();
+  }
   if(a==="idea-nueva"){ideaEditId=null;confirmIdea=null;ideaModo=misIdeas.length>=MAX_IDEAS?"elegir":"nueva";return render()}
   if(a==="idea-editar"){ideaEditId=act.dataset.id;confirmIdea=null;ideaModo="editar";return render()}
   if(a==="idea-cancelar"){ideaModo=null;ideaEditId=null;confirmIdea=null;return render()}
@@ -856,6 +927,66 @@ document.addEventListener("submit",async e=>{
     if(!error){await cargarYo()}
     return render();
   }
+  if(f.id==="f-recibida"){
+    if(guardandoIdea) return;
+    const anio=parseInt(fd.get("anio"),10), hoy=new Date().getFullYear();
+    if(!(anio>=2000&&anio<=hoy)){aviso("Año no válido","Escribe un año entre 2000 y "+hoy+".");return}
+    const btn=f.querySelector("button[type=submit]");
+    guardandoIdea=true; btn.disabled=true;
+    try{
+      const {error}=await sb.rpc("marcar_recibida",{p_idea:ideaEditId,p_anio:anio,p_de:String(fd.get("de")).trim()||null});
+      if(error){aviso("No se ha podido guardar",errTxt(error));return}
+      ideaModo=null; ideaEditId=null;
+      toast("Guardado en tu histórico");
+      return render();
+    }finally{guardandoIdea=false;btn.disabled=false}
+  }
+  if(f.id==="f-recibido"){
+    if(guardandoIdea) return;
+    const titulo=String(fd.get("titulo")).trim(), nota=String(fd.get("nota")).trim(), de=String(fd.get("de")).trim();
+    const anio=parseInt(fd.get("anio"),10), hoy=new Date().getFullYear();
+    if(!titulo){aviso("Falta el título","Escribe qué te han regalado.");return}
+    if(!(anio>=2000&&anio<=hoy)){aviso("Año no válido","Escribe un año entre 2000 y "+hoy+".");return}
+    const foto=fd.get("foto"), hayFoto=foto instanceof File&&foto.size>0;
+    if(hayFoto){
+      if(!/^image\/(jpeg|png|webp|gif)$/.test(foto.type)){aviso("Formato no válido","Elige una imagen JPG, PNG, WEBP o GIF.");return}
+      if(foto.size>20*1024*1024){aviso("La imagen es demasiado grande","El máximo es de 20 MB.");return}
+    }
+    const btn=f.querySelector("button[type=submit]");
+    guardandoIdea=true; btn.disabled=true;
+    let nueva=null;
+    try{
+      if(hayFoto){
+        const blob=await comprimir(foto);
+        const ruta=`${yo.id}/${Date.now()}.jpg`;
+        const {error:errUp}=await sb.storage.from("ideas").upload(ruta,blob,{upsert:false,contentType:"image/jpeg"});
+        if(errUp){aviso("No se ha podido subir la foto",errTxt(errUp));return}
+        nueva=ruta;
+      }
+      const previa=recEditId?misRecibidos.find(r=>r.id===recEditId):null;
+      const quitar=!!fd.get("quitar");
+      const datos={titulo,anio,nota:nota||null,de_quien:de||null};
+      if(nueva) datos.foto_path=nueva; else if(quitar) datos.foto_path=null;
+      const {error}=previa
+        ?await sb.from("recibidos").update(datos).eq("id",previa.id)
+        :await sb.from("recibidos").insert({...datos,profile_id:yo.id});
+      if(error){
+        if(nueva) await sb.storage.from("ideas").remove([nueva]);
+        aviso("No se ha podido guardar",errTxt(error));
+        return;
+      }
+      if(previa?.foto_path&&(nueva||quitar)) await sb.storage.from("ideas").remove([previa.foto_path]);
+      recModo=null; recEditId=null;
+      toast(previa?"Cambios guardados":"Guardado en tu histórico");
+      return render();
+    }catch(err){
+      if(nueva) await sb.storage.from("ideas").remove([nueva]);
+      aviso("No se ha podido guardar",errTxt(err));
+    }finally{
+      guardandoIdea=false; btn.disabled=false;
+    }
+    return;
+  }
   if(f.id==="f-idea"){
     if(guardandoIdea) return;
     const titulo=String(fd.get("titulo")).trim(), nota=String(fd.get("nota")).trim(), enlaceTxt=String(fd.get("enlace")).trim();
@@ -935,7 +1066,7 @@ document.addEventListener("submit",async e=>{
 // Se difiere con setTimeout: llamar a Supabase dentro del propio callback puede bloquear la sesión
 sb.auth.onAuthStateChange((evento)=>{
   setTimeout(async()=>{
-    if(evento==="SIGNED_IN"&&yo&&(ideaModo==="nueva"||ideaModo==="editar")) return;
+    if(evento==="SIGNED_IN"&&yo&&(ideaModo==="nueva"||ideaModo==="editar"||ideaModo==="recibida"||recModo)) return;
     if(evento==="PASSWORD_RECOVERY"){modo="nueva"}
     else if(evento==="SIGNED_OUT"){modo="login"}
     else if(evento==="SIGNED_IN" && modo!=="nueva"){modo="app"}
